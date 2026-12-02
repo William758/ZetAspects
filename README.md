@@ -180,7 +180,15 @@ Japanese translation by WakefulSpect.
 
 ## Changelog:
 
-Unreleased - Support for elites from DLC4, Starstorm2, RisingTides, NullifyingElite, RecoveredAndReformed, Expedition, LostInTransitLegacy, SivsContentPack, EnemiesReturns, SwanSongExtended and DeltaruneMod. Fixed Starstorm2 and GoldenCoastPlus not being detected. Fixed missing models for Sepia, Gold and Purity aspects.
+v2.11.4 - Fixed for latest game update. Aspect items now trigger Karma. Extra check for minions inheriting aspects.
+
+v2.11.3 - Fix Some modded aspects models being invisible.
+
+v2.11.2 - ReadMe Update (Added images for most mods)
+
+v2.11.1 - Fix Cyclic Dependencies.
+
+v2.11.0 - Support for elites from DLC4, Starstorm2, RisingTides, NullifyingElite, RecoveredAndReformed, Expedition, LostInTransitLegacy, SivsContentPack, EnemiesReturns, SwanSongExtended and DeltaruneMod. Fixed Starstorm2 and GoldenCoastPlus not being detected. Fixed missing models for Sepia, Gold and Purity aspects.
 
 v2.10.10 - Fix more NRE related to death
 

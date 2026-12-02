@@ -29,6 +29,7 @@ namespace TPDespair.ZetAspects
 		public static Dictionary<BuffIndex, EquipmentIndex> buffToEquip = new Dictionary<BuffIndex, EquipmentIndex>();
 
 		public static Dictionary<EquipmentIndex, ItemIndex> equipToItem = new Dictionary<EquipmentIndex, ItemIndex>();
+		public static Dictionary<ItemIndex, EquipmentIndex> itemToEquip = new Dictionary<ItemIndex, EquipmentIndex>();
 
 		public static List<ItemIndex> disabledItemIndexes = new List<ItemIndex>();
 
@@ -900,6 +901,12 @@ namespace TPDespair.ZetAspects
 			return ItemIndex.None;
 		}
 
+		public static EquipmentIndex EquipmentizeEliteItem(ItemIndex itemIndex)
+		{
+			if (itemToEquip.ContainsKey(itemIndex)) return itemToEquip[itemIndex];
+			return EquipmentIndex.None;
+		}
+
 		public static AspectDef GetAspectDef(BuffIndex buffIndex)
 		{
 			if (buffToAspect.ContainsKey(buffIndex)) return buffToAspect[buffIndex];
@@ -1056,6 +1063,44 @@ namespace TPDespair.ZetAspects
 			}
 
 			return count;
+		}
+
+		public static EquipmentDef GetAnyOwnedAspectAsEquipment(Inventory inventory)
+		{
+			EquipmentDef equipDef = EquipmentCatalog.GetEquipmentDef(inventory.currentEquipmentIndex);
+			if (equipDef != null && equipDef.passiveBuffDef != null && equipDef.passiveBuffDef.isElite)
+			{
+				return equipDef;
+			}
+
+			for (uint i = 0U; i < (uint)inventory.equipmentSlotCount; i += 1U)
+			{
+				for (uint j = 0U; j < (uint)inventory.equipmentSetCount; j += 1U)
+				{
+					EquipmentLocation equipmentLocation = new EquipmentLocation { slot = i, set = j };
+					EquipmentState equipment = inventory.GetEquipment(equipmentLocation);
+
+					EquipmentIndex equipIndex = equipment.equipmentIndex;
+					if (equipIndex != EquipmentIndex.None && aspectEquipIndexes.Contains(equipIndex))
+					{
+						return EquipmentCatalog.GetEquipmentDef(equipIndex);
+					}
+				}
+			}
+
+			foreach (ItemIndex itemIndex in aspectItemIndexes)
+			{
+				if (inventory.GetItemCountEffective(itemIndex) > 0)
+				{
+					EquipmentIndex equipIndex = EquipmentizeEliteItem(itemIndex);
+					if (equipIndex != EquipmentIndex.None)
+					{
+						return EquipmentCatalog.GetEquipmentDef(equipIndex);
+					}
+				}
+			}
+
+			return null;
 		}
 
 		public static bool HasAspectItem(Inventory inventory, BuffDef buffDef)
@@ -2008,6 +2053,25 @@ namespace TPDespair.ZetAspects
 			Language.ChangeText();
 
 			if (Compat.LookingGlassCompat.Active) Compat.LookingGlassCompat.RegisterHeadHunter();
+
+			foreach (var (kEquipIndex, vItemIndex) in equipToItem)
+			{
+				if (vItemIndex == ItemIndex.None)
+				{
+					Logger.Error("equipToItem contains invalid ItemIndex for EquipmentIndex: " + kEquipIndex);
+
+					continue;
+				}
+
+				if (itemToEquip.ContainsKey(vItemIndex))
+				{
+					Logger.Error("itemToEquip already contains key: " + vItemIndex);
+				}
+				else
+				{
+					itemToEquip.Add(vItemIndex, kEquipIndex);
+				}
+			}
 
 			RuleCatalogExcludeItemChoices();
 		}

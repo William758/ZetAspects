@@ -1,16 +1,18 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Reflection;
-using UnityEngine;
-using UnityEngine.Networking;
+﻿using HarmonyLib;
 using Mono.Cecil.Cil;
 using MonoMod.Cil;
 using RoR2;
 using RoR2.Orbs;
 using RoR2.Projectile;
 using RoR2.UI;
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Reflection;
 using TMPro;
-using HarmonyLib;
+using UnityEngine;
+using UnityEngine.Networking;
+using static RoR2.Util;
 
 namespace TPDespair.ZetAspects
 {
@@ -175,6 +177,9 @@ namespace TPDespair.ZetAspects
 			OnHitEnemyHook();
 			ShieldRegenHook();
 			GoldFromKillHook();
+
+			TriggerKarmaHook();
+			CopyEliteStatusHook();
 
 			On.RoR2.CharacterBody.AddTimedBuff_BuffDef_float += BuffInterceptHook;
 		}
@@ -928,6 +933,11 @@ namespace TPDespair.ZetAspects
 		{
 			On.RoR2.AffixAurelioniteBehavior.OnServerDamageDealt += (orig, self, damageReport) =>
 			{
+				if (damageReport.damageInfo.procCoefficient <= 0f)
+				{
+					return;
+				}
+
 				if (damageReport.attackerBody != self.body || self.body.master == null || damageReport.victimBody == null || damageReport.victimMaster == null)
 				{
 					return;
@@ -970,7 +980,7 @@ namespace TPDespair.ZetAspects
 				else if (onPlayerTeam)
 				{
 					float throttleFactor = Mathf.Pow(0.9f, Mathf.Clamp(throttleCount - 5, 0, 10));
-					if (!Util.CheckRoll(self.procChanceOfPlayerAttackSpawningGold * damageReport.damageInfo.procCoefficient * throttleFactor, 0f, null))
+					if (!Util.CheckRoll(self.procChanceOfSpawningGold * damageReport.damageInfo.procCoefficient * throttleFactor, 0f, null))
 					{
 						return;
 					}
@@ -2212,6 +2222,69 @@ namespace TPDespair.ZetAspects
 				{
 					Logger.Warn("GoldFromKillHook Failed");
 				}
+			};
+		}
+
+
+
+		private static void TriggerKarmaHook()
+		{
+			IL.RoR2.Karma.GetEliteAffix.onInventoryChangedGlobal += (il) =>
+			{
+				ILCursor c = new ILCursor(il);
+
+				bool found = c.TryGotoNext(
+					x => x.MatchCallOrCallvirt(typeof(EquipmentCatalog).GetMethod("GetEquipmentDef"))
+				);
+
+				if (found)
+				{
+					c.Index += 1;
+
+					c.Emit(OpCodes.Ldarg, 1);
+					c.EmitDelegate<Func<EquipmentDef, Inventory, EquipmentDef>>((equipDef, inventory) =>
+					{
+						if (equipDef != null && equipDef.passiveBuffDef != null && equipDef.passiveBuffDef.isElite)
+						{
+							return equipDef;
+						}
+
+						return Catalog.GetAnyOwnedAspectAsEquipment(inventory);
+					});
+				}
+				else
+				{
+					Logger.Warn("TriggerKarmaHook Failed");
+				}
+			};
+		}
+
+		private static void CopyEliteStatusHook()
+		{
+			On.RoR2.Util.CopyEliteStatus_CopyEliteStatusParams += (orig, ramen) =>
+			{
+				if (ramen.limitTo > EliteUpgradeSource.None)
+				{
+					GameObject ownerMaster = ramen.ownerMaster;
+					GameObject minionMaster = ramen.minionMaster;
+
+					Inventory ownerInventory = ownerMaster.GetComponent<Inventory>();
+					Inventory minionInventory = minionMaster.GetComponent<Inventory>();
+
+					if (ownerInventory && minionInventory)
+					{
+						foreach (ItemIndex itemIndex in Catalog.aspectItemIndexes)
+						{
+							int count = ownerInventory.GetItemCountEffective(itemIndex);
+							if (count > 0)
+							{
+								minionInventory.GiveItemPermanent(itemIndex, 1);
+							}
+						}
+					}
+				}
+
+				orig(ramen);
 			};
 		}
 
